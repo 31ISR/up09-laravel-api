@@ -1,454 +1,628 @@
-# Букинг система переговорочных
+# Booking API
 
-Разработать букинг систему используя Laravel через REST API
+## Шаг 1. Создание проекта
 
-# Теория
-
-# 1. Request и работа с входными данными
-
-## Request (Illuminate\Http\Request)
-
-Передаётся в каждый контроллер:
-
-```php
-public function store(Request $request)
+```bash
+composer create-project laravel/laravel booking-api
+cd booking-api
 ```
 
-### Основные методы
+## Шаг 1...
 
-#### validate()
+## Шаг 2. Установка Sanctum и настройка API-маршрутов
 
-```php
-$data = $request->validate([
-    'email' => 'required|email'
-]);
+Sanctum — официальный пакет Laravel для авторизации по токенам. Именно его используют, когда фронтенд и бэкенд разделены: мобильные приложения, SPA, сторонние клиенты.
+
+Начиная с Laravel 11, `routes/api.php` не создаётся автоматически, а Sanctum не входит в проект по умолчанию. Одна команда решает обе задачи сразу:
+
+```bash
+php artisan install:api
 ```
 
-Что делает:
-
-* валидирует входные данные
-* если ошибка → сразу 422 и выход из метода
-* если ок → возвращает массив `$data`
-
-Важно:
-
-* возвращает **array**, не объект
-* дальше работаешь через `$data['field']`
+Команда выполняет три действия: устанавливает пакет `laravel/sanctum` через Composer, публикует миграцию (создаёт таблицу `personal_access_tokens`, в которой хранятся выданные токены), и создаёт файл `routes/api.php`, зарегистрировав его в `bootstrap/app.php`.
 
 ---
 
-#### user()
+## Шаг 3. Подключение Sanctum к модели пользователя
+
+Откройте `app/Models/User.php`. Найдите строку `use Illuminate\Notifications\Notifiable;` и добавьте рядом:
 
 ```php
-$user = $request->user();
+use Laravel\Sanctum\HasApiTokens;
 ```
 
-Что делает:
+Затем добавьте `HasApiTokens` в список трейтов класса:
 
-* возвращает текущего авторизованного пользователя
-* работает только если есть middleware `auth:sanctum`
+```php
+class User extends Authenticatable
+{
+    use HasApiTokens, Notifiable;
+
+    // остальной код не меняйте
+}
+```
+
+Трейт добавляет в модель три вещи: метод `createToken()` для выдачи нового токена, метод `tokens()` для получения всех токенов пользователя, и метод `currentAccessToken()` для получения токена текущего запроса.
 
 ---
 
-# 2. Ответы (Response)
+## Шаг 4. Создание модели и миграции для бронирований
 
-## response()->json()
+Одна команда создаст сразу модель, миграцию и контроллер:
 
-```php
-return response()->json($data, 201);
+```bash
+php artisan make:model Booking -mc
 ```
 
-Что делает:
+### Миграция — файл `database/migrations/..._create_bookings_table.php`
 
-* формирует JSON-ответ
-* второй параметр — HTTP статус
+> Миграция и модель — это два **разных** файла в разных папках. Код ниже относится к миграции, не к модели.
 
-Часто используемые статусы:
-
-* 200 — OK
-* 201 — создано
-* 401 — не авторизован
-* 403 — доступ запрещён
-* 409 — конфликт (например пересечение брони)
-* 422 — ошибка валидации
-
----
-
-# 3. Модель Eloquent (ORM)
-
-## Базовые операции
-
-### create()
+Откройте файл в `database/migrations/`, название которого оканчивается на `_create_bookings_table.php`, и замените его содержимое целиком:
 
 ```php
-Booking::create($data);
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('bookings', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->onDelete('cascade');
+            $table->string('room_name');
+            $table->dateTime('starts_at');
+            $table->dateTime('ends_at');
+            $table->text('note')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('bookings');
+    }
+};
 ```
 
-Требует:
+Что здесь происходит:
+
+- `foreignId('user_id')->constrained()` — создаёт внешний ключ на таблицу `users`
+- `onDelete('cascade')` — при удалении пользователя его бронирования тоже удаляются
+- `nullable()` — поле может быть пустым
+
+### Модель — файл `app/Models/Booking.php`
+
+> Это другой файл — модель Eloquent. Он находится в `app/Models/`, а не в `database/migrations/`.
+
+Откройте `app/Models/Booking.php` и замените содержимое целиком:
 
 ```php
-protected $fillable = [...];
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Booking extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'room_name',
+        'starts_at',
+        'ends_at',
+        'note',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'starts_at' => 'datetime',
+            'ends_at'   => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}
 ```
 
-Что делает:
+`$fillable` — список полей, которые разрешено заполнять массово. Без него Laravel не позволит сохранять данные через `Booking::create([...])`.
 
-* создаёт запись в БД
-* автоматически делает INSERT
-
----
-
-### find()
+Добавьте обратную связь в `app/Models/User.php` — метод, возвращающий все бронирования пользователя:
 
 ```php
-$user = User::find($id);
-```
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-* ищет по primary key
-* возвращает модель или null
-
----
-
-### where()
-
-```php
-Booking::where('user_id', 1)
-```
-
-* создаёт query builder
-* сам по себе запрос не выполняет
-
----
-
-### first()
-
-```php
-$user = User::where('email', $email)->first();
-```
-
-* выполняет запрос
-* возвращает один объект или null
-
----
-
-### get()
-
-```php
-$bookings = Booking::where(...)->get();
-```
-
-* выполняет запрос
-* возвращает коллекцию (массив моделей)
-
----
-
-### all()
-
-```php
-Booking::all();
-```
-
-* SELECT * FROM bookings
-* без условий
-* сразу выполняет запрос
-
----
-
-### exists()
-
-```php
-$exists = Booking::where(...)->exists();
-```
-
-* проверяет наличие записей
-* возвращает true/false
-* быстрее, чем get()
-
----
-
-### update()
-
-```php
-$booking->update($data);
-```
-
-* обновляет запись
-* использует fillable
-
----
-
-### delete()
-
-```php
-$booking->delete();
-```
-
-* удаляет запись
-
----
-
-# 4. Связи (Relationships)
-
-## hasMany (User → Booking)
-
-```php
 public function bookings(): HasMany
 {
     return $this->hasMany(Booking::class);
 }
 ```
 
+### Запуск миграций
+
+```bash
+php artisan migrate
+```
+
+Должны увидеть список выполненных миграций, в том числе `create_bookings_table` и `create_personal_access_tokens_table` (последняя была добавлена командой `install:api`).
+
 ---
 
-## belongsTo (Booking → User)
+## Шаг 5. Контроллер авторизации
+
+```bash
+php artisan make:controller AuthController
+```
+
+Откройте `app/Http/Controllers/AuthController.php` и напишите три метода:
 
 ```php
-public function user(): BelongsTo
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+
+class AuthController extends Controller
 {
-    return $this->belongsTo(User::class);
+    public function register(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name'                  => 'required|string|max:255',
+            'email'                 => 'required|email|unique:users',
+            'password'              => 'required|string|min:8|confirmed',
+        ]);
+
+        $user  = User::create([
+            'name'     => $data['name'],
+            'email'    => $data['email'],
+            'password' => Hash::make($data['password']),
+        ]);
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'user'         => $user,
+            'access_token' => $token,
+            'token_type'   => 'Bearer',
+        ], 201);
+    }
+
+    public function login(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email'    => 'required|email',
+            'password' => 'required|string',
+        ]);
+
+        $user = User::where('email', $data['email'])->first();
+
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
+            return response()->json([
+                'message' => 'Неверный email или пароль.',
+            ], 401);
+        }
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'user'         => $user,
+            'access_token' => $token,
+            'token_type'   => 'Bearer',
+        ]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()->currentAccessToken()->delete();
+
+        return response()->json([
+            'message' => 'Вы вышли из системы.',
+        ]);
+    }
+}
+```
+
+Обратите внимание на метод `validate()` — если данные не прошли проверку, Laravel автоматически вернёт ответ `422 Unprocessable Content` с описанием ошибок. Вручную ничего обрабатывать не нужно.
+
+---
+
+## Шаг 6. Контроллер бронирований
+
+Откройте `app/Http/Controllers/BookingController.php`:
+
+```php
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Booking;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class BookingController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $bookings = $request->user()->bookings()->orderBy('starts_at')->get();
+
+        return response()->json($bookings);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'room_name' => 'required|string|max:100',
+            'starts_at' => 'required|date|after:now',
+            'ends_at'   => 'required|date|after:starts_at',
+            'note'      => 'nullable|string|max:500',
+        ]);
+
+        $conflict = Booking::where('room_name', $data['room_name'])
+            ->where(function ($query) use ($data) {
+                $query->where('starts_at', '<', $data['ends_at'])
+                    ->where('ends_at', '>', $data['starts_at']);
+            })
+            ->exists();
+
+        if ($conflict) {
+            return response()->json([
+                'message' => 'Комната уже занята в это время'
+            ], 409);
+        }
+
+        $booking = $request->user()->bookings()->create($data);
+
+        return response()->json($booking, 201);
+    }
+
+    public function show(Request $request, Booking $booking): JsonResponse
+    {
+        if ($booking->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'Доступ запрещён.'], 403);
+        }
+
+        return response()->json($booking);
+    }
+
+    public function update(Request $request, Booking $booking)
+    {
+        $data = $request->validate([
+            'room_name' => 'sometimes|string|max:100',
+            'starts_at' => 'sometimes|date|after:now',
+            'ends_at'   => 'sometimes|date|after:starts_at',
+            'note'      => 'nullable|string|max:500',
+        ]);
+
+        $conflict = Booking::where('room_name', $data['room_name'] ?? $booking->room_name)
+            ->where('id', '!=', $booking->id)
+            ->where(function ($query) use ($data, $booking) {
+                $start = $data['starts_at'] ?? $booking->starts_at;
+                $end   = $data['ends_at'] ?? $booking->ends_at;
+
+                $query->where('starts_at', '<', $end)
+                    ->where('ends_at', '>', $start);
+            })
+            ->exists();
+
+        if ($conflict) {
+            return response()->json([
+                'message' => 'Комната занята в это время'
+            ], 409);
+        }
+
+        $booking->update($data);
+
+        return response()->json($booking);
+    }
+
+    public function destroy(Request $request, Booking $booking): JsonResponse
+    {
+        if ($booking->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'Доступ запрещён.'], 403);
+        }
+
+        $booking->delete();
+
+        return response()->json(['message' => 'Бронирование отменено.']);
+    }
+}
+```
+
+Правило `after:starts_at` в валидации `ends_at` гарантирует, что время окончания всегда позже времени начала. Правило `sometimes` означает, что поле не обязательно при обновлении — только если оно пришло, оно будет проверено.
+
+---
+
+## Шаг 7. Маршруты
+
+Файл `routes/api.php` уже создан командой `install:api` из шага 2. Откройте его и замените содержимое:
+
+```php
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BookingController;
+use Illuminate\Support\Facades\Route;
+
+// Публичные маршруты — без токена
+Route::post('/register', [AuthController::class, 'register']);
+Route::post('/login',    [AuthController::class, 'login']);
+
+// Защищённые маршруты — нужен токен в заголовке
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout']);
+
+    Route::get('/bookings',          [BookingController::class, 'index']);
+    Route::post('/bookings',         [BookingController::class, 'store']);
+    Route::get('/bookings/{booking}',    [BookingController::class, 'show']);
+    Route::put('/bookings/{booking}',    [BookingController::class, 'update']);
+    Route::delete('/bookings/{booking}', [BookingController::class, 'destroy']);
+});
+```
+
+Middleware `auth:sanctum` перехватывает запрос до контроллера и проверяет заголовок `Authorization: Bearer <token>`. Если токен невалидный или отсутствует — возвращает `401 Unauthenticated`.
+
+---
+
+## Шаг 7.5. Настройка ответа для неавторизованных запросов
+
+По умолчанию Laravel при попытке обратиться к защищённому маршруту без токена пытается сделать редирект на маршрут с именем `login`. В браузерном приложении это нормально, но для API нужен JSON-ответ `401`, а не редирект.
+
+Исправляется в `bootstrap/app.php`. Откройте файл и найдите метод `withExceptions`:
+
+```php
+->withExceptions(function (Exceptions $exceptions) {
+    //
+})
+```
+
+Замените его содержимое:
+
+```php
+->withExceptions(function (Exceptions $exceptions) {
+    $exceptions->shouldRenderJsonWhen(function (Request $request) {
+        return $request->is('api/*');
+    });
+})
+```
+
+Убедитесь, что в начале файла присутствует импорт — обычно он уже есть, но проверьте:
+
+```php
+use Illuminate\Http\Request;
+```
+
+Теперь любой запрос к маршрутам под префиксом `/api/` без токена будет получать:
+
+```json
+{
+    "message": "Unauthenticated."
+}
+```
+
+с кодом `401` — а не редирект.
+
+Запустите сервер:
+
+```bash
+php artisan serve
+```
+
+Проверьте список маршрутов:
+
+```bash
+php artisan route:list
+```
+
+---
+
+## Шаг 8. Тестирование в Postman
+
+Запустите Postman и создайте новую коллекцию `Booking API`.
+
+Для всех запросов установите заголовок:
+
+```
+Accept: application/json
+```
+
+Это важно: без него Laravel при ошибке вернёт HTML вместо JSON.
+
+---
+
+### 8.1. Регистрация
+
+**Метод:** `POST`  
+**URL:** `http://127.0.0.1:8000/api/register`  
+**Body → raw → JSON:**
+
+```json
+{
+    "name": "Иван Петров",
+    "email": "ivan@example.com",
+    "password": "password123",
+    "password_confirmation": "password123"
+}
+```
+
+Ожидаемый ответ (`201 Created`):
+
+```json
+{
+    "user": {
+        "id": 1,
+        "name": "Иван Петров",
+        "email": "ivan@example.com"
+    },
+    "access_token": "1|aBcDeFgHiJkLmNoP...",
+    "token_type": "Bearer"
+}
+```
+
+Скопируйте значение `access_token` — он понадобится в следующих запросах.
+
+---
+
+### 8.2. Вход
+
+**Метод:** `POST`  
+**URL:** `http://127.0.0.1:8000/api/login`  
+**Body → raw → JSON:**
+
+```json
+{
+    "email": "ivan@example.com",
+    "password": "password123"
+}
+```
+
+Каждый успешный вход создаёт новый токен. Старые токены продолжают работать, пока их не отозвать вручную.
+
+---
+
+### 8.3. Создание бронирования
+
+**Метод:** `POST`  
+**URL:** `http://127.0.0.1:8000/api/bookings`  
+**Headers:**
+
+```
+Authorization: Bearer <ваш_токен>
+Accept: application/json
+```
+
+**Body → raw → JSON:**
+
+```json
+{
+    "room_name": "Переговорная A",
+    "starts_at": "2026-06-15 10:00:00",
+    "ends_at": "2026-06-15 11:30:00",
+    "note": "Встреча с клиентом"
+}
+```
+
+Ожидаемый ответ (`201 Created`):
+
+```json
+{
+    "id": 1,
+    "user_id": 1,
+    "room_name": "Переговорная A",
+    "starts_at": "2026-06-15T10:00:00.000000Z",
+    "ends_at": "2026-06-15T11:30:00.000000Z",
+    "note": "Встреча с клиентом",
+    "created_at": "...",
+    "updated_at": "..."
 }
 ```
 
 ---
 
-## Использование
+### 8.4. Список бронирований
 
-### как метод
-
-```php
-$user->bookings()
-```
-
-* возвращает query builder
-* можно добавлять условия
-
-```php
-$user->bookings()->orderBy('starts_at')->get();
-```
+**Метод:** `GET`  
+**URL:** `http://127.0.0.1:8000/api/bookings`  
+**Headers:** `Authorization: Bearer <ваш_токен>`
 
 ---
 
-### как свойство
+### 8.5. Обновление бронирования
 
-```php
-$user->bookings
+**Метод:** `PUT`  
+**URL:** `http://127.0.0.1:8000/api/bookings/1`  
+**Headers:** `Authorization: Bearer <ваш_токен>`  
+**Body → raw → JSON:**
+
+```json
+{
+    "note": "Встреча с клиентом — перенесена на другой этаж"
+}
 ```
 
-* сразу выполняет запрос
-* возвращает коллекцию
+Можно передавать только те поля, которые хотите изменить.
 
 ---
 
-### создание через связь
+### 8.6. Удаление бронирования
 
-```php
-$request->user()->bookings()->create($data);
-```
-
-Что происходит:
-
-* автоматически подставляется `user_id`
-* INSERT в БД
+**Метод:** `DELETE`  
+**URL:** `http://127.0.0.1:8000/api/bookings/1`  
+**Headers:** `Authorization: Bearer <ваш_токен>`
 
 ---
 
-# 5. Query Builder (построение запросов)
+### 8.7. Выход
 
-## where()
+**Метод:** `POST`  
+**URL:** `http://127.0.0.1:8000/api/logout`  
+**Headers:** `Authorization: Bearer <ваш_токен>`
 
-```php
-->where('field', '=', value)
-```
-
-или коротко:
-
-```php
-->where('field', value)
-```
+После этого токен становится недействительным. Повторите любой защищённый запрос с тем же токеном — должны получить `401`.
 
 ---
 
-## where с условиями
+### 8.8. Проверка валидации
 
-```php
-->where(function ($query) {
-    $query->where(...)->where(...);
-})
-```
+Попробуйте отправить запрос на создание бронирования с пустым телом или с `ends_at` раньше `starts_at`. Убедитесь, что API возвращает `422` с описанием ошибок:
 
-Используется для группировки условий (скобки в SQL)
-
----
-
-## orderBy()
-
-```php
-->orderBy('starts_at')
-```
-
-* сортировка
-
----
-
-## exists()
-
-уже описан выше — проверка наличия
-
----
-
-# 6. Проверка пересечения времени
-
-Используется комбинация where:
-
-```php
-Booking::where('room_name', $room)
-    ->where('starts_at', '<', $end)
-    ->where('ends_at', '>', $start)
-    ->exists();
-```
-
-Смысл:
-
-* ищем записи, которые пересекаются по времени
-
----
-
-## Исключение текущей записи (при update)
-
-```php
-->where('id', '!=', $booking->id)
+```json
+{
+    "message": "The room name field is required.",
+    "errors": {
+        "room_name": ["The room name field is required."],
+        "starts_at": ["The starts at field is required."]
+    }
+}
 ```
 
 ---
 
-# 7. Авторизация (Sanctum)
+## Итоговая структура проекта
 
-## createToken()
+После выполнения задания ваш проект должен содержать следующие изменённые и созданные файлы:
 
-```php
-$token = $user->createToken('auth_token')->plainTextToken;
 ```
+app/
+  Http/
+    Controllers/
+      AuthController.php      -- регистрация, вход, выход
+      BookingController.php   -- CRUD бронирований
+  Models/
+    User.php                  -- добавлен HasApiTokens и связь bookings()
+    Booking.php               -- модель бронирования
 
-Что делает:
+database/
+  migrations/
+    ..._create_bookings_table.php
 
-* создаёт токен в таблице
-* возвращает строку токена
-
----
-
-## currentAccessToken()
-
-```php
-$request->user()->currentAccessToken()->delete();
-```
-
-Что делает:
-
-* удаляет текущий токен (logout)
-
----
-
-# 8. Hash (пароли)
-
-## Hash::make()
-
-```php
-Hash::make($password)
-```
-
-* хеширует пароль
-
----
-
-## Hash::check()
-
-```php
-Hash::check($inputPassword, $user->password)
-```
-
-* проверяет пароль
-
----
-
-# 9. Route Model Binding
-
-```php
-public function show(Booking $booking)
-```
-
-Что делает:
-
-* Laravel сам делает `Booking::find(id)`
-* id берётся из URL
-
----
-
-# 10. Middleware
-
-## auth:sanctum
-
-```php
-Route::middleware('auth:sanctum')->group(...)
-```
-
-Что делает:
-
-* проверяет токен
-* если валиден → добавляет `$request->user()`
-* если нет → 401
-
----
-
-# 11. Валидация (rules)
-
-Примеры:
-
-```php
-'required'
-'email'
-'string'
-'max:255'
-'date'
-'after:now'
-'after:starts_at'
-'sometimes'
-'nullable'
+routes/
+  api.php                     -- все маршруты API
 ```
 
 ---
 
-## Особенности
+## Таблица эндпоинтов
 
-### sometimes
-
-```php
-'sometimes|string'
-```
-
-* поле необязательно
-* но если есть → валидируется
-
----
-
-### after:starts_at
-
-* сравнивает поля внутри запроса
-
----
-
-# 12. Итоговая схема работы
-
-1. Request приходит
-2. Middleware проверяет токен
-3. Контроллер получает Request
-4. validate() проверяет данные
-5. Eloquent делает запросы к БД
-6. Response возвращает JSON
-
-# Как сдавать
-
-- Создайте форк репозитория в вашей организации с названием-этого-репозитория-вашафамилия
-- Используя ветку wip сделайте задание
-- Зафиксируйте изменения в вашем репозитории
-- Когда документ будет готов - создайте пул реквест из ветки wip (вашей) на ветку main (тоже вашу) и укажите меня (ktkv419) как reviewer
-
-Не мержите сами коммит, это сделаю я после проверки задания
+| Метод  | Маршрут               | Описание                        | Авторизация |
+|--------|-----------------------|---------------------------------|-------------|
+| POST   | /api/register         | Регистрация нового пользователя | Нет         |
+| POST   | /api/login            | Вход, выдача токена             | Нет         |
+| POST   | /api/logout           | Выход, отзыв токена             | Да          |
+| GET    | /api/bookings         | Список своих бронирований       | Да          |
+| POST   | /api/bookings         | Создать бронирование            | Да          |
+| GET    | /api/bookings/{id}    | Одно бронирование               | Да          |
+| PUT    | /api/bookings/{id}    | Обновить бронирование           | Да          |
+| DELETE | /api/bookings/{id}    | Удалить бронирование            | Да          |
