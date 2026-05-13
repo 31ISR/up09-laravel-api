@@ -12,6 +12,7 @@ class AuthController extends Controller
 {
     public function register(Request $request): JsonResponse
     {
+        // dd($request);
         $data = $request->validate([
             "name" => "required|string|max:255",
             "email" => "required|email|unique:users",
