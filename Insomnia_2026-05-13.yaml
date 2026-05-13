@@ -1,0 +1,292 @@
+type: collection.insomnia.rest/5.0
+schema_version: "5.1"
+name: Scratch Pad
+meta:
+  id: wrk_scratchpad
+  created: 1778055934628
+  modified: 1778055934628
+  description: ""
+collection:
+  - name: Booking API
+    meta:
+      id: fld_81b363625e0a43d98d2e617d75d4bfb2
+      created: 1778056184981
+      modified: 1778061841926
+      sortKey: -1778056184981
+      description: ""
+    children:
+      - url: "{{url}}/api/register"
+        name: New Request
+        meta:
+          id: req_1c01bfd8dd8a46209a121d1fa80b90cb
+          created: 1778057061414
+          modified: 1778057603520
+          isPrivate: false
+          description: ""
+          sortKey: -1778057061414
+        method: POST
+        body:
+          mimeType: application/json
+          text: |-
+            {
+            	"email":"user@gmail.com",
+            	"password":"12345678",
+            		"password_confirmation":"12345678",
+
+            	"name":"user"
+            	
+            }
+        parameters:
+          - name: "{{url}}"
+            value: https://animated-space-parakeet-7v5qrpvqvw4vc74g-8000.app.github.dev
+            description: ""
+            disabled: false
+        headers:
+          - name: Content-Type
+            value: application/json
+          - name: User-Agent
+            value: insomnia/12.5.0
+            description: ""
+            disabled: false
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+      - url: "{{url}}/api/login"
+        name: New Request
+        meta:
+          id: req_b3c5a67a1a61498abdb18962c35f0b5f
+          created: 1778057611232
+          modified: 1778058552002
+          isPrivate: false
+          description: ""
+          sortKey: -1778057061314
+        method: POST
+        body:
+          mimeType: application/json
+          text: |-
+            {
+            	"email":"user@gmail.com",
+            	"password":"12345678"
+            }
+        parameters:
+          - name: url
+            value: https://animated-space-parakeet-7v5qrpvqvw4vc74g-8000.app.github.dev
+            description: ""
+            disabled: false
+        headers:
+          - name: Content-Type
+            value: application/json
+          - name: User-Agent
+            value: insomnia/12.5.0
+            description: ""
+            disabled: false
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+      - url: "{{url}}/api/bookings"
+        name: New Request
+        meta:
+          id: req_ba2f09e74c364887996dc35db309f011
+          created: 1778059457485
+          modified: 1778059492277
+          isPrivate: false
+          description: ""
+          sortKey: -1778057061514
+        method: GET
+        parameters:
+          - name: url
+            value: https://animated-space-parakeet-7v5qrpvqvw4vc74g-8000.app.github.dev
+            description: ""
+            disabled: false
+        headers:
+          - name: User-Agent
+            value: insomnia/12.5.0
+            description: ""
+            disabled: false
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+      - url: "{{url}}/api/logout"
+        name: New Request
+        meta:
+          id: req_da08dabcb3b04accb6737642ce724154
+          created: 1778060618541
+          modified: 1778061677624
+          isPrivate: false
+          description: ""
+          sortKey: -1778060618541
+        method: POST
+        headers:
+          - name: User-Agent
+            value: insomnia/12.5.0
+            description: ""
+            disabled: false
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+      - url: "{{url}}/api/bookings"
+        name: New Request
+        meta:
+          id: req_166458e033144068b69a81d9a7ad64f6
+          created: 1778062297631
+          modified: 1778063469676
+          isPrivate: false
+          description: ""
+          sortKey: -1778060618641
+        method: POST
+        body:
+          mimeType: application/json
+          text: |-
+            {
+            	"room_name":"122",
+            	"starts_at":"2026-05-06T20:00:00",
+            	"ends_at":"2026-05-06T21:00:00"
+            }
+        headers:
+          - name: Content-Type
+            value: application/json
+          - name: User-Agent
+            value: insomnia/12.5.0
+            description: ""
+            disabled: false
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+      - url: "{{url}}/api/bookings/:id"
+        name: New Request
+        meta:
+          id: req_e56c5447cd254c24aedf7c7f04f08c59
+          created: 1778063808287
+          modified: 1778064886733
+          isPrivate: false
+          description: ""
+          sortKey: -1778060618741
+        method: DELETE
+        headers:
+          - name: User-Agent
+            value: insomnia/12.5.0
+            description: ""
+            disabled: false
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+        pathParameters:
+          - name: id
+            value: "1"
+      - url: "{{url}}/api/bookings/:id"
+        name: New Request
+        meta:
+          id: req_551cd410ed334bb0bb4c79c020b5b0cf
+          created: 1778065476388
+          modified: 1778066086686
+          isPrivate: false
+          description: ""
+          sortKey: -1778060618841
+        method: GET
+        headers:
+          - name: User-Agent
+            value: insomnia/12.5.0
+            description: ""
+            disabled: false
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+        pathParameters:
+          - name: id
+            value: "2"
+      - url: "{{url}}/api/bookings/:id"
+        name: New Request
+        meta:
+          id: req_4abbb427dfec45ca9727b56194384bc8
+          created: 1778066018003
+          modified: 1778066094297
+          isPrivate: false
+          description: ""
+          sortKey: -1778060618941
+        method: PATCH
+        headers:
+          - name: User-Agent
+            value: insomnia/12.5.0
+            description: ""
+            disabled: false
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+        pathParameters:
+          - name: id
+            value: "2"
+    authentication:
+      type: bearer
+      token: 3|SfBoepjtwmmyvw5CWb4TkUo7DeeyyRKvIZEwEqha383699fa
+      prefix: Bearer
+    environment:
+      url: https://animated-space-parakeet-7v5qrpvqvw4vc74g-8000.app.github.dev
+    headers:
+      - name: Accept
+        value: application/json
+        description: ""
+        disabled: false
+cookieJar:
+  name: Default Jar
+  meta:
+    id: jar_99d30891da4bdcebc63947a8fc17f076de878684
+    created: 1778056146026
+    modified: 1778066088415
+  cookies:
+    - id: b7736f64-1469-4c27-829f-ebcaf27bcad0
+      key: .Tunnels.Relay.WebForwarding.Cookies
+      value: CfDJ8NJJuTEdEi5KqensronCVW2G1BwV91iB8MNazC2Jhy00qXPuBGJmKDlcOlBjlco4p41t_7RR6BIxuyjJQJLjNuwmP9sCNEL5HqT4yGHOqMQ7jtZJc8TG2xl7t626AK5Aa84yASfgwccJPvdqZKG-5cFuY98Az2rhHohBW56A2nX0L_K3N7qa8zAqLgh2youd-yI_wDbvt6QO9Q6dJb2Vug-tf9eOxvI2MNhsm7iJhutcZuhFlOGcrDO06tsajwPntJJDBh5we20Zd5Say7QgjjhJuIYmOZqej9uWgTDfrhR9lTqP06BPa6D97_oFoVrvYghiGmrVokH-xTX6tWyPzZV96WgLo_Sdlp7w7E1CzC1oZOYMGD2X0gYJzo6EXcEcjNEoQQ_t9iSJdH5axuUHiWtfbXZsyJaoKuGtQ7DPJq-5_A4bPCa7lid0QoMdnEB48Ilr1rgI5kSyB_nU1M6RR_yeTJFDPLkbjkqCsZrYU4XU3a0SNHz-cuZwswod3q8gq6nGrAjdSkscm9zVhNypmFD_ToWXw--Nqd4OVGhYtTaymOMjMlNoxScP1Ls6-ewjyn2RlVBrZixTL_0DcOAjqFTJO001zwzbXh1WithIk1q89_5mxaSkdHBdX2sGjPwQdOhalnWSlVynC-s226h5W0aT83OHNW-NfBFj1zmAwDGCIMpwUilHhkH-KQ2o2sh-6icJD6PA3TZFOLatLTBZGpch1ShgfNn2w6ks9nWNWbVR8h0GIaV_BQe9wOh_mzLXtm6g4IuefBQO7_RTiQofhFLKuI22TwsJAbcb9sYX403rUlr7swBbx9boX6k2JlresX8iwRaxb_WeUA_fKabKh7PTNg09U-nClFIfotL2J06mqH3bdpkvGkV3Ux-ezcFEan16EijRIod8T7KcjVZBI7ywhtFuz97nS9MT1IM1teQ4GLY3KEXT--8Y0_9nrh0ZD9o1SAemWo1djbzy3Nll9b7PxhCycWKmaVZcsmqiqh3P
+      domain: animated-space-parakeet-7v5qrpvqvw4vc74g-8000.app.github.dev
+      path: /
+      secure: true
+      httpOnly: false
+      extensions:
+        - Partitioned
+      hostOnly: true
+environments:
+  name: Base Environment
+  meta:
+    id: env_99d30891da4bdcebc63947a8fc17f076de878684
+    created: 1778056146024
+    modified: 1778056146024
+    isPrivate: false
